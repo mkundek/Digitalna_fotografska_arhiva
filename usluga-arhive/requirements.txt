@@ -1,4 +1,3 @@
 fastapi
 uvicorn
 asyncpg
-aio-pika
