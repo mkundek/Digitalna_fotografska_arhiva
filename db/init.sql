@@ -1,0 +1,1 @@
+-- tablice: poslovi, fotografije, neobjavljeni_zadaci (outbox)

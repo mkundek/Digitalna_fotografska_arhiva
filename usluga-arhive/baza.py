@@ -1,0 +1,1 @@
+# spajanje na PostgreSQL
