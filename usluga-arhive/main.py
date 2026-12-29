@@ -1,21 +1,28 @@
 # Usluga arhive – FastAPI aplikacija
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
 import baza
-from routers import poslovi
+import outbox
+from routers import operater, poslovi
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await baza.spoji()   # prije prvog zahtjeva: spoji se na bazu
-    yield                # ovdje usluga radi i prima zahtjeve
-    await baza.zatvori() # pri gašenju: zatvori veze
+    await baza.spoji()                                       # 1. spoji se na bazu
+    zadatak = asyncio.create_task(outbox.outbox_petlja())    # 2. pokreni outbox u pozadini
+    yield                                                    # usluga radi i prima zahtjeve
+    zadatak.cancel()                                         # pri gašenju: zaustavi outbox
+    with suppress(asyncio.CancelledError):
+        await zadatak
+    await baza.zatvori()
 
 
 app = FastAPI(title="Usluga arhive", lifespan=lifespan)
 app.include_router(poslovi.router)
+app.include_router(operater.router)
 
 
 @app.get("/zdravlje")
