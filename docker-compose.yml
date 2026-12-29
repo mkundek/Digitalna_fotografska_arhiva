@@ -1,1 +1,94 @@
-# sljedeći korak: ovdje definiramo sve usluge, mrežu i Docker volumen
+# Digitalna fotografska arhiva – sve komponente sustava
+# Pokretanje:            docker compose up --build
+# Više procesa obrade:   docker compose up --build --scale proces-obrade=4
+# Lozinke i postavke čitaju se iz datoteke .env (u istoj mapi kao ovaj file).
+
+services:
+
+  # ---------- BAZA PODATAKA (stanje: poslovi, fotografije, neobjavljeni_zadaci)
+  baza:
+    image: postgres:16
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - baza_podaci:/var/lib/postgresql/data            # podaci baze ostaju i kad se kontejner ugasi
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql   # tablice se stvore pri prvom pokretanju
+    networks:
+      - interna_mreza
+
+  # ---------- RED PORUKA
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      - RABBITMQ_DEFAULT_USER=${RABBITMQ_USER}
+      - RABBITMQ_DEFAULT_PASS=${RABBITMQ_PASSWORD}
+    ports:
+      - "15672:15672"        # web-sučelje RabbitMQ-a: http://localhost:15672
+    networks:
+      - interna_mreza
+
+  # ---------- USLUGA ARHIVE (FastAPI + outbox)
+  usluga-arhive:
+    build: ./usluga-arhive
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@baza:5432/${POSTGRES_DB}
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+    ports:
+      - "8001:8000"          # samo za testiranje (Swagger: http://localhost:8001/docs)
+    depends_on:
+      - baza
+      - rabbitmq
+    networks:
+      - interna_mreza
+
+  # ---------- API-PRISTUPNIK (jedina ulazna točka za sučelje)
+  api-pristupnik:
+    build: ./api-pristupnik
+    environment:
+      - USLUGA_ARHIVE_URL=http://usluga-arhive:8000      # ime usluge = adresa u Docker mreži
+      - MAPA_SLIKA=/podaci
+    volumes:
+      - slike:/podaci        # zajednički Docker volumen (originali i sličice)
+    ports:
+      - "8000:8000"
+    depends_on:
+      - usluga-arhive
+    networks:
+      - interna_mreza
+
+  # ---------- PROCESI OBRADE (×N) – nemaju ports, zato se mogu skalirati
+  proces-obrade:
+    build: ./proces-obrade
+    environment:
+      - RABBITMQ_URL=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
+      - USLUGA_ARHIVE_URL=http://usluga-arhive:8000
+      - MAPA_SLIKA=/podaci
+      - VELICINA_SLICICE=${VELICINA_SLICICE}
+      - PAD_PRIJE_ACK=${PAD_PRIJE_ACK}                   # 1 = demonstracija pada prije ack (točka 1)
+    volumes:
+      - slike:/podaci        # isti volumen kao API-pristupnik
+    depends_on:
+      - rabbitmq
+      - usluga-arhive
+    networks:
+      - interna_mreza
+
+  # ---------- WEB-SUČELJE (Vue.js)
+  sucelje:
+    build: ./sucelje
+    ports:
+      - "8080:80"            # http://localhost:8080
+    depends_on:
+      - api-pristupnik
+    networks:
+      - interna_mreza
+
+networks:
+  interna_mreza:
+    driver: bridge
+
+volumes:
+  slike:          # zajednički Docker volumen za slike
+  baza_podaci:    # trajni podaci PostgreSQL-a
