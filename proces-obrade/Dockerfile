@@ -3,4 +3,5 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 COPY . .
-# CMD dodajemo kad napišemo kôd
+# -u: ispis se odmah vidi u docker compose logs
+CMD ["python", "-u", "worker.py"]

@@ -1,5 +1,6 @@
 # Pydantic modeli Usluge arhive (RS6: ulazni i izlazni modeli)
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -26,3 +27,37 @@ class Napredak(BaseModel):
     neuspjelo: int
     ceka: int
     postotak: float
+
+
+# ---------- FOTOGRAFIJE ----------
+Status = Literal["ceka", "obradeno", "neuspjelo"]
+Tocnost = Literal["tocan", "mjesec", "godina", "desetljece", "nepoznat"]
+
+
+class Fotografija(BaseModel):
+    """Izlazni model: jedna fotografija sa svim podacima."""
+    id: int
+    posao_id: int
+    naziv_datoteke: str
+    putanja_originala: str
+    putanja_slicice: Optional[str]
+    status: Status
+    pogreska: Optional[str]
+    datum_od: Optional[date]
+    datum_do: Optional[date]
+    tocnost_datuma: Tocnost
+    mjesto: Optional[str]
+    fotoaparat: Optional[str]
+    nedostaju_metapodaci: bool
+
+
+class FotografijaObrada(BaseModel):
+    """Ulazni model za PATCH: što proces obrade javlja nakon obrade (točka 1)."""
+    status: Literal["obradeno", "neuspjelo"]
+    putanja_slicice: Optional[str] = None
+    pogreska: Optional[str] = None
+    datum_od: Optional[date] = None
+    datum_do: Optional[date] = None
+    tocnost_datuma: Optional[Tocnost] = None
+    fotoaparat: Optional[str] = None
+    nedostaju_metapodaci: Optional[bool] = None

@@ -32,6 +32,7 @@ services:
   # ---------- USLUGA ARHIVE (FastAPI + outbox)
   usluga-arhive:
     build: ./usluga-arhive
+    restart: on-failure
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@baza:5432/${POSTGRES_DB}
       - RABBITMQ_URL=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
@@ -61,6 +62,7 @@ services:
   # ---------- PROCESI OBRADE (×N) – nemaju ports, zato se mogu skalirati
   proces-obrade:
     build: ./proces-obrade
+    restart: on-failure      # ako se proces sruši, Docker ga sam ponovno pokrene
     environment:
       - RABBITMQ_URL=amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/
       - USLUGA_ARHIVE_URL=http://usluga-arhive:8000

@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 import baza
 import outbox
-from routers import operater, poslovi
+from routers import fotografije, operater, poslovi
 
 
 @asynccontextmanager
@@ -23,6 +23,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Usluga arhive", lifespan=lifespan)
 app.include_router(poslovi.router)
 app.include_router(operater.router)
+app.include_router(fotografije.router)
 
 
 @app.get("/zdravlje")

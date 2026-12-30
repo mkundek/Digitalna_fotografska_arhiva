@@ -83,7 +83,73 @@ Otvoriti:
 
 ## Točka 1 – oporavak prije potvrde poruke, bez dvostrukog brojanja
 
-*(dodajemo kad napravimo proces obrade)*
+**Što pokazujem:** proces obrade spremi sličicu i upiše status, ali se sruši PRIJE potvrde poruke (ack).
+RabbitMQ poruku preda ponovno, proces vidi da je fotografija već obrađena i samo potvrdi poruku.
+Napredak na kraju iznosi točno 20 / 20 – ništa nije brojano dvaput.
+
+### Priprema
+
+1. Testne slike (ako ih još nema):
+
+   ```
+   docker compose run --rm proces-obrade python generiraj_testne_slike.py 20
+   ```
+
+2. Pronaći najveći id fotografije u bazi:
+
+   ```
+   docker compose exec baza psql -U arhiva -d arhiva -c "SELECT max(id) FROM fotografije"
+   ```
+
+   Novi posao dobit će id-eve od `max + 1` nadalje. Npr. ako je max **47**, nove fotografije su 48–67.
+
+3. U `.env` postaviti fotografiju na kojoj se proces sruši, npr. peta u novom poslu:
+
+   ```
+   PAD_PRIJE_ACK=52
+   ```
+
+4. Ponovno pokrenuti procese obrade da pročitaju novu vrijednost:
+
+   ```
+   docker compose up -d --scale proces-obrade=2 proces-obrade
+   ```
+
+### Koraci
+
+1. **Pratiti log procesa** (u zasebnom terminalu):
+
+   ```
+   docker compose logs -f proces-obrade
+   ```
+
+2. **Učitati posao** – Swagger → `POST /poslovi` → JSON s 20 slika (`sken_001.jpg` … `sken_020.jpg`),
+   naziv npr. „Demonstracija točke 1” → Execute → zapamtiti `id` posla.
+
+3. **U logu pokazati pad i oporavak:**
+   - *„PAD_PRIJE_ACK: rušim se nakon upisa statusa za 52, bez ack!”*
+   - Docker ponovno pokreće srušeni proces (`restart: on-failure`)
+   - *„fotografija 52 je već obrađena – samo potvrđujem poruku.”*
+
+4. **Pokazati napredak** – Swagger → `GET /poslovi/{posao_id}/napredak`
+   → `"ukupno": 20, "obradeno": 20` – **ne 21**.
+
+5. **Pokazati red** – RabbitMQ sučelje → Queues and Streams → `zadaci_obrade` → **0 poruka**.
+
+6. **Vratiti postavku:** u `.env` staviti `PAD_PRIJE_ACK=0` i ponovno pokrenuti procese:
+
+   ```
+   docker compose up -d --scale proces-obrade=2 proces-obrade
+   ```
+
+### Što objašnjavam
+
+- Redoslijed u procesu: **provjeri → obradi → PATCH status → ack**.
+- Napredak se **prebrojava** iz baze (`count(*) WHERE status = 'obradeno'`), ne zbraja (+1),
+  pa ponovljena poruka ne može povećati napredak.
+- PATCH je **idempotentan**: postavlja `status = 'obradeno'`, pa ponovljeni upis ima isti učinak.
+- Sličica se uvijek sprema pod istim imenom (`{foto_id}.jpg`) – ponovna obrada samo prepiše istu datoteku.
+- Proces prije obrade provjerava status – već obrađenu fotografiju ne obrađuje ponovno, samo potvrdi poruku.
 
 ---
 
