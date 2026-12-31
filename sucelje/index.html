@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digitalna fotografska arhiva</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- ===================== PRIJAVA ===================== -->
+  <main v-if="!uloga" class="prijava">
+    <h1>Digitalna fotografska arhiva</h1>
+    <p class="tiho">Prijavi se tokenom arhivista ili operatera.</p>
+    <form @submit.prevent="prijava">
+      <input v-model="unosTokena" type="password" placeholder="Token" autocomplete="off" required>
+      <button>Prijava</button>
+    </form>
+    <p v-if="greska" class="greska">{{ greska }}</p>
+  </main>
+
+  <template v-else>
+    <!-- ===================== ZAGLAVLJE ===================== -->
+    <header>
+      <strong>Digitalna fotografska arhiva</strong>
+      <nav>
+        <button v-for="k in kartice" :key="k.id" :class="{ aktivna: kartica === k.id }" @click="otvori(k.id)">
+          {{ k.naziv }}
+        </button>
+      </nav>
+      <span class="uloga">{{ uloga }}</span>
+      <button class="sporedni" @click="odjava">Odjava</button>
+    </header>
+
+    <main>
+      <p v-if="greska" class="greska">{{ greska }}</p>
+      <p v-if="poruka" class="uspjeh">{{ poruka }}</p>
+
+      <!-- ===================== UČITAVANJE (arhivist) ===================== -->
+      <section v-if="kartica === 'ucitavanje'">
+        <h2>Učitaj paket fotografija</h2>
+        <form class="okvir" @submit.prevent="ucitaj">
+          <label>Naziv paketa
+            <input v-model="naziv" placeholder="npr. Obiteljski album 1960-ih" required>
+          </label>
+          <label>Fotografije (JPG, PNG, TIFF)
+            <input type="file" multiple accept=".jpg,.jpeg,.png,.tif,.tiff" @change="datoteke = [...$event.target.files]" required>
+          </label>
+          <p class="tiho" v-if="datoteke.length">Odabrano: {{ datoteke.length }} fotografija</p>
+          <button :disabled="saljem">{{ saljem ? 'Učitavam…' : 'Učitaj i pokreni obradu' }}</button>
+        </form>
+      </section>
+
+      <!-- ===================== POSLOVI (oba) ===================== -->
+      <section v-if="kartica === 'poslovi'">
+        <h2>Poslovi i napredak</h2>
+        <p class="tiho">Osvježava se svake 2 sekunde. Napredak se računa iz baze (prebrojavanjem).</p>
+        <table>
+          <thead><tr><th>#</th><th>Naziv</th><th>Napredak</th><th>Obrađeno</th><th>Neuspjelo</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="p in poslovi" :key="p.id">
+              <td>{{ p.id }}</td>
+              <td>{{ p.naziv }}</td>
+              <td class="sirina">
+                <div class="traka"><div :style="{ width: (napredak[p.id]?.postotak ?? 0) + '%' }"></div></div>
+              </td>
+              <td>{{ napredak[p.id]?.obradeno ?? '–' }} / {{ p.broj_fotografija }}</td>
+              <td>{{ napredak[p.id]?.neuspjelo ?? '–' }}</td>
+              <td>
+                <button v-if="uloga === 'arhivist'" class="sporedni" @click="skupniPosao = p; skupni = noviMetapodaci(true)">Skupni unos</button>
+                <button class="sporedni" @click="pretraziPosao(p.id)">Fotografije</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <form v-if="skupniPosao" class="okvir" @submit.prevent="spremiSkupno">
+          <h3>Skupni unos za paket „{{ skupniPosao.naziv }}”</h3>
+          <div class="red">
+            <label>Mjesto <input v-model="skupni.mjesto" placeholder="npr. Pula"></label>
+            <label>Datum
+              <select v-model="skupni.tip"><option value="">bez datuma</option><option value="datum">točan dan</option>
+                <option value="godina">godina</option><option value="desetljece">desetljeće</option></select>
+            </label>
+            <label v-if="skupni.tip">Vrijednost
+              <input v-model="skupni.vrijednost" :type="skupni.tip === 'datum' ? 'date' : 'number'" :placeholder="skupni.tip === 'desetljece' ? '1960' : '1965'">
+            </label>
+          </div>
+          <label class="kvacica"><input type="checkbox" v-model="skupni.samo_prazna"> Upiši samo gdje podatak nedostaje (ne prepisuj)</label>
+          <div class="red">
+            <button>Spremi za cijeli paket</button>
+            <button type="button" class="sporedni" @click="skupniPosao = null">Odustani</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ===================== PRETRAGA (arhivist) ===================== -->
+      <section v-if="kartica === 'pretraga'">
+        <h2>Pretraga arhive</h2>
+        <form class="okvir red" @submit.prevent="pretrazi">
+          <label>Godina <input v-model="filter.godina" type="number" placeholder="npr. 1968"></label>
+          <label>Mjesto <input v-model="filter.mjesto" placeholder="npr. Pula"></label>
+          <label>Tekst <input v-model="filter.tekst" placeholder="opis, osobe, datoteka"></label>
+          <label class="kvacica"><input type="checkbox" v-model="filter.nedostaju"> samo kojima nedostaju metapodaci</label>
+          <button>Traži</button>
+        </form>
+        <p class="tiho">Pronađeno: {{ fotografije.length }}<span v-if="filter.posao_id"> (paket #{{ filter.posao_id }})</span></p>
+        <form v-if="uredivanje" class="okvir" @submit.prevent="spremiMetapodatke">
+          <h3>Metapodaci: {{ uredivanje.naziv_datoteke }}</h3>
+          <p class="tiho">Trenutno: {{ prikaziDatum(uredivanje) }} · {{ uredivanje.mjesto || 'mjesto nepoznato' }}
+            <span v-if="uredivanje.fotoaparat"> · {{ uredivanje.fotoaparat }}</span></p>
+          <div class="red">
+            <label>Datum
+              <select v-model="unos.tip"><option value="">ne mijenjaj</option><option value="datum">točan dan</option>
+                <option value="godina">godina</option><option value="desetljece">desetljeće</option></select>
+            </label>
+            <label v-if="unos.tip">Vrijednost
+              <input v-model="unos.vrijednost" :type="unos.tip === 'datum' ? 'date' : 'number'" :placeholder="unos.tip === 'desetljece' ? '1960' : '1968'">
+            </label>
+            <label>Mjesto <input v-model="unos.mjesto"></label>
+          </div>
+          <label>Osobe <input v-model="unos.osobe" placeholder="npr. baka Ana, djed Ivan"></label>
+          <label>Opis <textarea v-model="unos.opis" rows="2"></textarea></label>
+          <div class="red">
+            <button>Spremi</button>
+            <button type="button" class="sporedni" @click="uredivanje = null">Zatvori</button>
+          </div>
+        </form>
+        <div class="mreza">
+          <article v-for="f in fotografije" :key="f.id" class="kartica" @click="uredi(f)">
+            <img v-if="f.status === 'obradeno'" :src="API + '/slicice/' + f.id" :alt="f.naziv_datoteke" loading="lazy">
+            <div v-else class="bez-slike">{{ f.status === 'ceka' ? 'čeka obradu' : 'neuspjelo' }}</div>
+            <div class="opis">
+              <span><strong>{{ prikaziDatum(f) }}</strong> · {{ f.mjesto || 'mjesto nepoznato' }}</span>
+              <span v-if="f.nedostaju_metapodaci" class="oznaka">nedostaju podaci</span>
+              <small>{{ f.opis || f.naziv_datoteke }}</small>
+            </div>
+          </article>
+        </div>
+
+      </section>
+
+      <!-- ===================== STANJE (operater) ===================== -->
+      <section v-if="kartica === 'stanje'">
+        <h2>Stanje sustava</h2>
+        <p class="tiho">Osvježava se svake 2 sekunde.</p>
+        <div class="brojke" v-if="stanje">
+          <div><span>{{ stanje.neobjavljeni_zadaci }}</span>neobjavljenih zadataka (outbox)</div>
+          <div><span>{{ stanje.fotografije_po_statusu.ceka ?? 0 }}</span>čeka obradu</div>
+          <div><span>{{ stanje.fotografije_po_statusu.obradeno ?? 0 }}</span>obrađeno</div>
+          <div><span>{{ stanje.fotografije_po_statusu.neuspjelo ?? 0 }}</span>neuspjelo</div>
+        </div>
+        <h3>Neuspjele fotografije</h3>
+        <button v-if="neuspjele.length" @click="ponovnoPokreni">Ponovno pokreni sve neuspjele ({{ neuspjele.length }})</button>
+        <p v-else class="tiho">Nema neuspjelih fotografija.</p>
+        <table v-if="neuspjele.length">
+          <thead><tr><th>#</th><th>Paket</th><th>Datoteka</th><th>Pogreška</th></tr></thead>
+          <tbody>
+            <tr v-for="f in neuspjele" :key="f.id"><td>{{ f.id }}</td><td>{{ f.posao_id }}</td><td>{{ f.naziv_datoteke }}</td><td class="tiho">{{ f.pogreska }}</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </template>
+</div>
+<script src="config.js"></script>
+<script src="vue.global.prod.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -3,10 +3,11 @@
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import klijent
+from auth import arhivist_ili_operater
 from routers import fotografije, operater, poslovi, ucitavanje
 
 
@@ -30,3 +31,9 @@ app.include_router(operater.router)
 @app.get("/zdravlje")
 async def zdravlje():
     return {"status": "ok", "usluga": "api-pristupnik"}
+
+
+@app.get("/ja")
+async def tko_sam_ja(uloga: str = Depends(arhivist_ili_operater)):
+    """Sučelje nakon prijave pita koju ulogu ima token (arhivist ili operater)."""
+    return {"uloga": uloga}
