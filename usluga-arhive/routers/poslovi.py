@@ -4,7 +4,7 @@ import os
 from fastapi import APIRouter, HTTPException
 
 import baza
-from models import Napredak, Posao, PosaoCreate
+from models import Napredak, Posao, PosaoCreate, SkupniRezultat, SkupniUnos
 
 router = APIRouter(prefix="/poslovi", tags=["poslovi"])
 
@@ -57,3 +57,35 @@ async def napredak_posla(posao_id: int):
         raise HTTPException(status_code=404, detail=f"Posao s id-em {posao_id} ne postoji")
     postotak = round(100 * red["obradeno"] / red["ukupno"], 1)
     return Napredak(posao_id=posao_id, postotak=postotak, **dict(red))
+
+
+@router.patch("/{posao_id}/metapodaci", response_model=SkupniRezultat)
+async def skupni_unos_metapodataka(posao_id: int, unos: SkupniUnos):
+    """Skupni unos za cijeli paket (točka 5), npr. isto mjesto ili desetljeće za sve fotografije.
+    Ako je samo_prazna = true, upisuje se samo tamo gdje vrijednost još nedostaje."""
+    promjene = unos.stupci()
+    if not promjene:
+        raise HTTPException(status_code=400, detail="Nije upisan nijedan metapodatak")
+    dijelovi = []
+    for i, stupac in enumerate(promjene, start=2):
+        if not unos.samo_prazna:
+            dijelovi.append(f"{stupac} = ${i}")
+        elif stupac in ("datum_od", "datum_do", "tocnost_datuma"):
+            # datum se upisuje samo fotografijama koje ga još nemaju (sva tri polja zajedno)
+            dijelovi.append(f"{stupac} = CASE WHEN datum_od IS NULL THEN ${i} ELSE {stupac} END")
+        else:
+            dijelovi.append(f"{stupac} = COALESCE({stupac}, ${i})")
+    async with baza.pool.acquire() as conn:
+        async with conn.transaction():
+            rezultat = await conn.execute(
+                f"UPDATE fotografije SET {', '.join(dijelovi)}, azurirano = now() WHERE posao_id = $1",
+                posao_id, *promjene.values(),
+            )
+            broj = int(rezultat.split()[-1])   # npr. "UPDATE 20" -> 20
+            if broj == 0:
+                raise HTTPException(status_code=404, detail=f"Posao s id-em {posao_id} ne postoji")
+            await conn.execute(
+                "UPDATE fotografije SET nedostaju_metapodaci = (datum_od IS NULL OR mjesto IS NULL) "
+                "WHERE posao_id = $1", posao_id,
+            )
+    return SkupniRezultat(posao_id=posao_id, azurirano_fotografija=broj)
