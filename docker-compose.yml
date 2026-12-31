@@ -47,9 +47,12 @@ services:
   # ---------- API-PRISTUPNIK (jedina ulazna točka za sučelje)
   api-pristupnik:
     build: ./api-pristupnik
+    restart: on-failure
     environment:
       - USLUGA_ARHIVE_URL=http://usluga-arhive:8000      # ime usluge = adresa u Docker mreži
       - MAPA_SLIKA=/podaci
+      - ARHIVIST_TOKEN=${ARHIVIST_TOKEN}                 # tokeni za prijavu (iz .env)
+      - OPERATER_TOKEN=${OPERATER_TOKEN}
     volumes:
       - slike:/podaci        # zajednički Docker volumen (originali i sličice)
     ports:
