@@ -1,6 +1,6 @@
 # Digitalna fotografska arhiva: raspodijeljena obrada i migracija fotografija
 
-Projekt iz kolegija **Raspodijeljeni sustavi** (Fakultet informatike u Puli).
+Projekt iz kolegija **Raspodijeljeni sustavi** izv. prof. dr. sc. Nikola Tanković(Fakultet informatike u Puli).
 Autorica: **Marija Kundek** (0297001284) – projekt izrađujem samostalno.
 
 Arhivisti učitavaju velike pakete skeniranih fotografija. Sustav za svaku fotografiju **paralelno, u više procesa**
@@ -9,7 +9,7 @@ fotografijama nedostaju arhivist unosi ručno ili skupno za cijeli paket. Operat
 pokreće neuspjele fotografije.
 
 - Opis projekta (PDF): [`docs/Opis_projekta_Digitalna_fotografska_arhiva_Marija_Kundek.pdf`](docs/Opis_projekta_Digitalna_fotografska_arhiva_Marija_Kundek.pdf)
-- Demonstracije zahtjeva profesora: [`docs/demonstracije.md`](docs/demonstracije.md)
+- Demonstracije (zahtjevi profesora): [`docs/demonstracije.md`](docs/demonstracije.md)
 - Rezultati mjerenja: [`docs/mjerenja.md`](docs/mjerenja.md)
 
 ---
