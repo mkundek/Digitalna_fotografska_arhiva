@@ -4,6 +4,8 @@
 #     python scripts/mjeri_skaliranje.py 1000 3
 #         1000 = broj slika u poslu (sken_001.jpg ... sken_1000.jpg moraju postojati)
 #         3    = koliko puta se svako mjerenje ponavlja
+#     python scripts/mjeri_skaliranje.py 200 1 proba
+#         proba = samo ispiše rezultate, NE prepisuje docs/mjerenja.md (za pokazivanje uživo)
 #
 # Skripta za svaki broj procesa:
 #   1. pokrene točno N procesa obrade (docker compose --scale)
@@ -100,6 +102,7 @@ Sirovi podaci: `mjerenja.csv`.
 def main():
     broj_slika = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
     ponavljanja = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+    proba = len(sys.argv) > 3 and sys.argv[3] == "proba"
     try:
         zahtjev("GET", "/zdravlje")
     except OSError:
@@ -116,7 +119,13 @@ def main():
             t = jedno_mjerenje(broj_slika, f"{n} proc. #{i}")
             rezultati[n].append(t)
             print(f"  ponavljanje {i}: {t:.1f} s")
-    zapisi_rezultate(rezultati, broj_slika, ponavljanja)
+    if proba:
+        t1 = statistics.mean(rezultati[1])
+        print("\nPROBA (rezultati nisu spremljeni):")
+        for n, vremena in rezultati.items():
+            print(f"  {n} proc.: {statistics.mean(vremena):.1f} s, ubrzanje {t1 / statistics.mean(vremena):.2f}×")
+    else:
+        zapisi_rezultate(rezultati, broj_slika, ponavljanja)
     postavi_broj_procesa(2)  # vrati na uobičajena 2 procesa
 
 
