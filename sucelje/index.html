@@ -101,11 +101,16 @@
         <form class="okvir red" @submit.prevent="pretrazi">
           <label>Godina <input v-model="filter.godina" type="number" placeholder="npr. 1968"></label>
           <label>Mjesto <input v-model="filter.mjesto" placeholder="npr. Pula"></label>
-          <label>Tekst <input v-model="filter.tekst" placeholder="opis, osobe, datoteka"></label>
+          <label>Tekst <input v-model="filter.tekst" placeholder="opis, osobe, mjesto, datoteka"></label>
           <label class="kvacica"><input type="checkbox" v-model="filter.nedostaju"> samo kojima nedostaju metapodaci</label>
           <button>Traži</button>
+          <button type="button" class="sporedni" @click="ocistiFiltre">Očisti</button>
         </form>
-        <p class="tiho">Pronađeno: {{ fotografije.length }}<span v-if="filter.posao_id"> (paket #{{ filter.posao_id }})</span></p>
+        <p class="tiho">Pronađeno: {{ fotografije.length }}
+          <span v-if="filter.posao_id"> · samo paket #{{ filter.posao_id }}
+            <button type="button" class="sporedni" @click="filter.posao_id = ''; pretrazi()">prikaži sve pakete</button>
+          </span>
+        </p>
         <form v-if="uredivanje" class="okvir" @submit.prevent="spremiMetapodatke">
           <h3>Metapodaci: {{ uredivanje.naziv_datoteke }}</h3>
           <p class="tiho">Trenutno: {{ prikaziDatum(uredivanje) }} · {{ uredivanje.mjesto || 'mjesto nepoznato' }}

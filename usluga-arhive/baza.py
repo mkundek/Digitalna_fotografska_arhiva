@@ -15,6 +15,8 @@ async def spoji(broj_pokusaja=10):
     for pokusaj in range(1, broj_pokusaja + 1):
         try:
             pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=10)
+            # proširenje za pretragu bez kvačica na slovima ("porec" pronađe "Poreč")
+            await pool.execute("CREATE EXTENSION IF NOT EXISTS unaccent")
             print("Spojeno na bazu.")
             return
         except (OSError, asyncpg.PostgresError) as e:

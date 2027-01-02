@@ -30,7 +30,12 @@ createApp({
     const json = (metoda, tijelo) => ({
       method: metoda, body: JSON.stringify(tijelo), headers: { "Content-Type": "application/json" },
     });
-    function obavijesti(tekst) { poruka.value = tekst; greska.value = ""; setTimeout(() => (poruka.value = ""), 4000); }
+    let satPoruke;
+    function obavijesti(tekst) {
+      poruka.value = tekst; greska.value = "";
+      clearTimeout(satPoruke);                       // nova poruka poništi odbrojavanje stare
+      satPoruke = setTimeout(() => (poruka.value = ""), 5000);
+    }
     function pogreska(e) { greska.value = e.message; poruka.value = ""; }
 
     // ---------- prijava i odjava ----------
@@ -102,7 +107,8 @@ createApp({
       try {
         const r = await api(`/poslovi/${skupniPosao.value.id}/metapodaci`,
           json("PATCH", { ...tijeloMetapodataka(skupni.value), samo_prazna: skupni.value.samo_prazna }));
-        obavijesti(`Ažurirano fotografija: ${r.azurirano_fotografija}.`);
+        obavijesti(`Ažurirano fotografija: ${r.azurirano_fotografija}.` +
+          (skupni.value.samo_prazna ? " Podaci koje su fotografije već imale (npr. datum iz EXIF-a) nisu prepisani." : ""));
         skupniPosao.value = null;
       } catch (e) { pogreska(e); }
     }
@@ -118,6 +124,10 @@ createApp({
       if (filter.nedostaju) p.set("nedostaju_metapodaci", "true");
       if (filter.posao_id) p.set("posao_id", filter.posao_id);
       try { fotografije.value = await api("/fotografije?" + p); } catch (e) { pogreska(e); }
+    }
+    function ocistiFiltre() {
+      Object.assign(filter, { godina: "", mjesto: "", tekst: "", nedostaju: false, posao_id: "" });
+      pretrazi();
     }
     function pretraziPosao(id) {
       Object.assign(filter, { godina: "", mjesto: "", tekst: "", nedostaju: false, posao_id: id });
@@ -178,7 +188,7 @@ createApp({
       API, unosTokena, uloga, kartica, kartice, greska, poruka, prijava, odjava, otvori,
       naziv, datoteke, saljem, ucitaj,
       poslovi, napredak, skupniPosao, skupni, noviMetapodaci, spremiSkupno,
-      filter, fotografije, pretrazi, pretraziPosao, uredivanje, unos, uredi, spremiMetapodatke, prikaziDatum,
+      filter, fotografije, pretrazi, pretraziPosao, ocistiFiltre, uredivanje, unos, uredi, spremiMetapodatke, prikaziDatum,
       stanje, neuspjele, ponovnoPokreni,
     };
   },

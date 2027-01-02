@@ -19,7 +19,7 @@ PONOVNO_IZRACUNAJ = "nedostaju_metapodaci = (datum_od IS NULL OR mjesto IS NULL)
 async def pretrazi_fotografije(
     godina: Optional[int] = Query(None, ge=1826, le=2100, description="fotografije iz te godine (i približno datirane)"),
     mjesto: Optional[str] = Query(None, description="dio naziva mjesta"),
-    tekst: Optional[str] = Query(None, description="traži u opisu, osobama i nazivu datoteke"),
+    tekst: Optional[str] = Query(None, description="traži u opisu, osobama, mjestu i nazivu datoteke"),
     posao_id: Optional[int] = None,
     nedostaju_metapodaci: Optional[bool] = None,
     status: Optional[Status] = None,
@@ -37,10 +37,12 @@ async def pretrazi_fotografije(
         # približni datum je raspon od–do: fotografija odgovara ako se raspon preklapa s tom godinom
         dodaj("datum_od <= make_date(?, 12, 31)", godina)
         dodaj("datum_do >= make_date(?, 1, 1)", godina)
+    # unaccent: pretraga ne razlikuje č/c, ć/c, š/s, ž/z, đ/d; ILIKE: ni velika i mala slova
     if mjesto:
-        dodaj("mjesto ILIKE ?", f"%{mjesto}%")
+        dodaj("unaccent(mjesto) ILIKE unaccent(?)", f"%{mjesto}%")
     if tekst:
-        dodaj("(opis ILIKE ? OR osobe ILIKE ? OR naziv_datoteke ILIKE ?)", f"%{tekst}%")
+        dodaj("(unaccent(opis) ILIKE unaccent(?) OR unaccent(osobe) ILIKE unaccent(?) "
+              "OR unaccent(mjesto) ILIKE unaccent(?) OR unaccent(naziv_datoteke) ILIKE unaccent(?))", f"%{tekst}%")
     if posao_id is not None:
         dodaj("posao_id = ?", posao_id)
     if nedostaju_metapodaci is not None:
