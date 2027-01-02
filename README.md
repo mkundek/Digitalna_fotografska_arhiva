@@ -9,7 +9,7 @@ fotografijama nedostaju arhivist unosi ručno ili skupno za cijeli paket. Operat
 pokreće neuspjele fotografije.
 
 - Opis projekta (PDF): [`docs/Opis_projekta_Digitalna_fotografska_arhiva_Marija_Kundek.pdf`](docs/Opis_projekta_Digitalna_fotografska_arhiva_Marija_Kundek.pdf)
-- Demonstracije zahtjeva nastavnika: [`docs/demonstracije.md`](docs/demonstracije.md)
+- Demonstracije zahtjeva profesora: [`docs/demonstracije.md`](docs/demonstracije.md)
 - Rezultati mjerenja: [`docs/mjerenja.md`](docs/mjerenja.md)
 
 ---
@@ -94,7 +94,7 @@ Izrađuje `sken_001.jpg` … u Docker volumenu (svaka treća ima EXIF datum, ost
 
 ---
 
-## Zahtjevi nastavnika i gdje su riješeni
+## Zahtjevi profesora i gdje su riješeni
 
 | # | Zahtjev | Rješenje | Demonstracija |
 |---|---|---|---|
